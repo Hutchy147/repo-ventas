@@ -1,5 +1,11 @@
 [
-  { "name": "Periféricos" },
-  { "name": "Componentes" },
-  { "name": "Accesorios" }
+  {
+    "name": "Periféricos"
+  },
+  {
+    "name": "Componentes"
+  },
+  {
+    "name": "Accesorios"
+  }
 ]

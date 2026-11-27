@@ -1,0 +1,45 @@
+### Pedidos de ejemplo (extensión REST Client de VS Code, o copialos a Postman)
+@api = http://127.0.0.1:5000/api
+
+### Productos con poco stock
+GET {{api}}/products/?low_stock=5
+
+### Buscar
+GET {{api}}/products/?q=mouse
+
+### Nueva venta: los precios y el total los calcula la API
+POST {{api}}/sales/
+Content-Type: application/json
+
+{
+  "client_id": 1,
+  "discount": 5000,
+  "items": [
+    { "product_id": 1, "quantity": 1 },
+    { "product_id": 3, "quantity": 2 }
+  ]
+}
+
+### Ventas de un cliente en un rango
+GET {{api}}/sales/?client_id=1&from=2025-05-01&to=2025-12-31
+
+### Anular una venta (devuelve el stock)
+DELETE {{api}}/sales/1
+
+### Entrada de mercadería
+PATCH {{api}}/products/4/stock
+Content-Type: application/json
+
+{ "operation": "add", "quantity": 10 }
+
+### Nuevo cliente con teléfonos y dirección
+POST {{api}}/clients/
+Content-Type: application/json
+
+{
+  "name": "Ana Torres",
+  "email": "ana@example.com",
+  "dni": "40111222",
+  "phones": ["1155554444"],
+  "address": { "street": "Mitre", "number": "100", "district": "Centro" }
+}

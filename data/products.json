@@ -1,23 +1,34 @@
 [
   {
-    "name": "Teclado Mecánico",
-    "price": 4500,
+    "name": "Teclado mecánico",
+    "brand": "Redragon",
+    "price": 45000,
     "stock": 20,
-    "category_id": 1,
-    "suppelier_id": 1
+    "category": "Periféricos",
+    "supplier": "Distribuidora Tech S.R.L."
   },
   {
-    "name": "Placa de Video GTX 1660",
-    "price": 150000,
+    "name": "Placa de video RTX 4060",
+    "brand": "MSI",
+    "price": 520000,
     "stock": 5,
-    "category_id": 2,
-    "suppelier_id": 2
+    "category": "Componentes",
+    "supplier": "PC Express"
   },
   {
-    "name": "Mouse Inalámbrico",
-    "price": 3000,
+    "name": "Mouse inalámbrico",
+    "brand": "Logitech",
+    "price": 30000,
     "stock": 50,
-    "category_id": 3,
-    "suppelier_id": 1
+    "category": "Periféricos",
+    "supplier": "Distribuidora Tech S.R.L."
+  },
+  {
+    "name": "Pad XL",
+    "brand": "HyperX",
+    "price": 15000,
+    "stock": 3,
+    "category": "Accesorios",
+    "supplier": "PC Express"
   }
 ]

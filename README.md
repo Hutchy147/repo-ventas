@@ -1,71 +1,144 @@
-🛒 Sistema de Ventas - API REST con Flask Este proyecto es un sistema de ventas desarrollado como API REST utilizando Flask y MySQL, con un enfoque modular para gestionar productos, clientes, proveedores, categorías y ventas. Cada módulo fue implementado en ramas separadas por distintos integrantes del equipo, lo que permitió un desarrollo organizado y colaborativo.
+# Sistema de Ventas · API REST
 
-🚀 ¿Qué funcionalidades incluye? Gestión de productos (stock, precio actual, modificación)
+API para gestionar el día a día de un comercio: **productos, stock, clientes,
+proveedores, categorías y ventas**. Hecha con Flask y SQLAlchemy, anda con
+**MySQL** o con **SQLite** sin configurar nada.
 
-Gestión de clientes
+![tests](https://github.com/Hutchy147/repo-ventas/actions/workflows/tests.yml/badge.svg)
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-3-000000?logo=flask)
+![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2-D71F00)
+![MySQL](https://img.shields.io/badge/MySQL-o%20SQLite-4479A1?logo=mysql&logoColor=white)
 
-Gestión de proveedores
+## Lo importante
 
-Gestión de categorías (para organizar productos)
+- **Ventas atómicas:** una venta valida cliente, productos y stock de todos los
+  renglones antes de tocar nada. Si un renglón falla, no se descuenta stock de
+  ninguno.
+- **Los importes los calcula la API** con los precios de la base. El cliente
+  solo manda productos, cantidades y el descuento: no puede inventar un precio
+  ni un total.
+- **Cada renglón guarda el precio del momento:** si mañana cambia el precio del
+  producto, las ventas viejas no cambian.
+- **Sin vender la última unidad dos veces:** en MySQL, las filas de los
+  productos se bloquean (`SELECT … FOR UPDATE`) hasta que termina la venta.
+- **Anular o editar una venta devuelve el stock.** Si la edición falla, todo
+  queda como estaba.
+- **Plata con `Decimal`** (`NUMERIC(12,2)`), nunca `float`.
+- **No se borra lo que tiene historia:** un producto vendido, un cliente con
+  compras o una categoría con productos devuelven `409`.
+- **Errores en JSON** con el código HTTP que corresponde y el detalle del problema.
 
-Registro de ventas
+```http
+POST /api/sales/  {"client_id": 1, "items": [{"product_id": 4, "quantity": 99}]}
 
-⚙️ Pasos para ejecutar el proyecto en otro dispositivo Asegurate de tener una base de datos MySQL funcionando antes de iniciar.
+409 {"error": "Stock insuficiente",
+     "details": [{"product_id": 4, "requested": 99, "available": 3}]}
+```
 
-1️⃣ Instalar herramientas necesarias Visual Studio Code
+## Correrlo
 
-Python 3.11+
+```bash
+git clone https://github.com/Hutchy147/repo-ventas
+cd repo-ventas
+python -m venv .venv
+.venv\Scripts\activate          # en Linux/Mac: source .venv/bin/activate
+pip install -r requirements.txt
+python seed.py                  # datos de ejemplo
+python run.py                   # http://127.0.0.1:5000/api/health
+```
 
-MySQL Server
+Por defecto usa SQLite (`instance/ventas.db`). Para MySQL, copiá `.env.example`
+a `.env` y completá `DATABASE_URL`. Las tablas se crean solas al arrancar.
 
-Postman
+En [`requests.http`](requests.http) hay pedidos listos para probar con REST
+Client de VS Code o con Postman.
 
-flask
+## Endpoints
 
-2️⃣ Clonar el repositorio bash Copiar Editar git clone https://github.com/Hutchy147/repo-ventas cd 3️⃣ Crear y activar un entorno virtual git bash Copiar Editar python -m venv venv
+Todos bajo `/api`. Cada recurso tiene `GET /`, `GET /<id>`, `POST /`, `PUT /<id>`
+y `DELETE /<id>`, más lo siguiente:
 
-En Windows
-venv\Scripts\activate
+| Recurso | Extra |
+|---|---|
+| `/products` | Filtros `?q=`, `?category_id=`, `?supplier_id=`, `?low_stock=5` · `PATCH /<id>/stock` `{"operation": "add"\|"subtract", "quantity": n}` · `PATCH /<id>/price` `{"price": n}` |
+| `/sales` | Filtros `?client_id=`, `?from=AAAA-MM-DD`, `?to=` · `PUT` reemplaza los renglones · `DELETE` anula la venta y devuelve el stock |
+| `/clients` | Teléfonos (`phones`) y dirección (`address`) en el mismo cuerpo · `GET /<id>` trae sus compras |
+| `/suppliers` | Con CUIT, teléfonos y dirección · `GET /<id>` trae sus productos |
+| `/categories` | — |
 
-En Linux/Mac
-source venv/bin/activate 4️⃣ Instalar dependencias pip install -r requirements.txt 5️⃣ Configurar la base de datos SQLALCHEMY_DATABASE_URI = "mysql+pymysql://usuario:contraseña@localhost/ventas_db" Luego creá la base de datos y dejá que Flask cree las tablas automáticamente al iniciar. 6️⃣ Ejecutar el proyecto python app.py El servidor quedará corriendo en http://localhost:5000 🛠️ Tecnologías utilizadas Python 3.11
+<details>
+<summary>Ejemplo: <code>GET /api/sales/2</code></summary>
 
-Flask
+```json
+{
+  "id": 2,
+  "date": "2025-05-10",
+  "client": { "id": 2, "name": "Martín Pérez" },
+  "subtotal": 550000.0,
+  "discount": 20000.0,
+  "total": 530000.0,
+  "items": [
+    {
+      "product": { "id": 2, "name": "Placa de video RTX 4060", "category": "Componentes" },
+      "quantity": 1, "unit_price": 520000.0, "subtotal": 520000.0
+    },
+    {
+      "product": { "id": 3, "name": "Mouse inalámbrico", "category": "Periféricos" },
+      "quantity": 1, "unit_price": 30000.0, "subtotal": 30000.0
+    }
+  ]
+}
+```
+</details>
 
-Flask-SQLAlchemy
+## Modelo de datos
 
-MySQL
+```mermaid
+erDiagram
+    CATEGORY ||--o{ PRODUCT : agrupa
+    SUPPLIER ||--o{ PRODUCT : provee
+    CLIENT ||--o{ SALE : compra
+    SALE ||--|{ SALE_ITEM : tiene
+    PRODUCT ||--o{ SALE_ITEM : "se vende en"
+    CLIENT ||--o| ADDRESS : vive
+    SUPPLIER ||--o| ADDRESS : "está en"
+    CLIENT ||--o{ PHONE : tiene
+    SUPPLIER ||--o{ PHONE : tiene
+```
 
-PyMySQL
+## Estructura
 
-Postman (para pruebas)
+```
+app/
+  __init__.py      create_app(): config, blueprints y errores
+  models.py        modelos SQLAlchemy 2 (tipados con Mapped)
+  services.py      reglas de negocio: ventas, stock, contacto
+  errors.py        ApiError y validaciones
+  routes/          un blueprint por recurso
+data/              datos de ejemplo en JSON
+seed.py            carga data/ (se puede correr varias veces)
+tests/             pytest contra SQLite en memoria
+```
 
-Git y GitHub (para control de versiones)
+## Tests
 
-📋 Instrucciones de uso Para hacer pruebas, usá Postman apuntando a rutas como:
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
 
-GET /api/products/
+21 tests: importes calculados en la API, rechazo de precios inventados, stock
+insuficiente sin efectos parciales, edición y anulación de ventas con devolución
+de stock, precio histórico, filtros, validaciones y borrados protegidos.
+Corren en cada push con GitHub Actions.
 
-POST /api/products/
+## Historia
 
-PUT /api/products//stock
-
-PUT /api/products//precio
-
-DELETE /api/products/
-
-Cada módulo tiene sus propias rutas organizadas por blueprints, por ejemplo:
-
-/api/clients/
-
-/api/suppliers/
-
-/api/sales/
-
-/api/categories/
-
-👥 Integrantes del equipo y contribuciones Nombre Rama Contribución 
-Franco Villarroel: "sales" Desarrollo completo del módulo de ventas, incluyendo rutas y lógica interna 
-Leandro Briceño: "suppliers" Implementación del módulo de proveedores con su CRUD correspondiente 
-Tomás Muñoz: "category and client" Diseño y desarrollo del sistema de categorías de productos.
-Mateo Gómez: "product, clients" CRUD completo de productos y clientes, además de gestión de stock y precio
+Empezó en 2025 como trabajo en equipo de la tecnicatura, con cada módulo
+desarrollado en una rama distinta por un integrante: Tomás Muñoz, Leandro
+Briceño, Garethjr y yo. Las ramas nunca terminaron de encajar: había modelos con
+nombres cruzados y relaciones que no existían, así que la API no llegaba a
+arrancar. En 2026 la reescribí sobre el mismo dominio: una sola convención de
+nombres, reglas de negocio en un servicio, plata en `Decimal`, transacciones y
+tests.

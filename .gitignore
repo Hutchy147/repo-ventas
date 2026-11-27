@@ -1,3 +1,6 @@
+.venv/
+__pycache__/
+.pytest_cache/
 .env
-flask-venv
-__pycache__
+instance/
+*.db

@@ -1,26 +1,31 @@
 [
   {
     "name": "Distribuidora Tech S.R.L.",
-    "website": "https://disttech.com",
-    "rut": "20123456789",
-    "phones": ["1133445566", "1177889900"],
+    "cuit": "30-71234567-8",
+    "website": "https://disttech.example",
+    "phones": [
+      "1133445566",
+      "1177889900"
+    ],
     "address": {
       "street": "Av. de los Proveedores",
       "number": "456",
       "apartment": null,
-      "district": "Depósito Sur"
+      "district": "Barracas"
     }
   },
   {
     "name": "PC Express",
-    "website": "https://pcexpress.ar",
-    "rut": "20987654321",
-    "phones": ["1144556677"],
+    "cuit": "30-79876543-2",
+    "website": "https://pcexpress.example",
+    "phones": [
+      "1144556677"
+    ],
     "address": {
       "street": "Calle Mayorista",
-      "number": "321",
-      "apartment": "2B",
-      "district": "Centro"
+      "number": "120",
+      "apartment": null,
+      "district": "Once"
     }
   }
 ]

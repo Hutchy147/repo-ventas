@@ -1,125 +1,65 @@
-#seed
+"""Carga los datos de ejemplo de data/*.json.  python seed.py
 
-from database import db
-from app import app
-from models.client import Client
-from models.suppelier import Suppelier
-from models.product import Product
-from models.category import Category
-from models.phone import Phone
-from models.address import Address
-from models.sale import Sale, SaleDetail
-from datetime import datetime
+Se puede correr varias veces: lo que ya existe no se duplica.
+"""
 import json
+from pathlib import Path
 
-with app.app_context():
-    try:
-        # Cargar clientes
-        with open("data_json/clients.json", encoding="utf-8") as file:
-            clients_data = json.load(file)
-            for client in clients_data:
-                if not Client.query.filter_by(email=client["email"]).first():
-                    new_client = Client(
-                        name=client["name"],
-                        email=client["email"],
-                        dni=client["dni"],
-                        created_at=datetime.utcnow(),
-                        updated_at=datetime.utcnow()
-                    )
-                    db.session.add(new_client)
-                    db.session.flush()
+from app import create_app
+from app.extensions import db
+from app.models import Category, Client, Product, Sale, Supplier
+from app.services import apply_contact, create_sale
 
-                    for number in client.get("phones", []):
-                        db.session.add(Phone(number=number, client_id=new_client.id))
+DATA = Path(__file__).parent / "data"
 
-                    address_data = client.get("address")
-                    if address_data:
-                        db.session.add(Address(
-                            street=address_data["street"],
-                            street_number=address_data["number"],
-                            apartment=address_data.get("apartment"),
-                            district=address_data["district"],
-                            client_id=new_client.id
-                        ))
-            db.session.commit()
-            print("Clientes cargados")
 
-        # Cargar categorías
-        with open("data_json/categories.json", encoding="utf-8") as file:
-            categories = json.load(file)
-            for cat in categories:
-                if not Category.query.filter_by(name=cat["name"]).first():
-                    db.session.add(Category(name=cat["name"]))
-            db.session.commit()
+def load(name: str) -> list[dict]:
+    return json.loads((DATA / f"{name}.json").read_text(encoding="utf-8"))
 
-        # Cargar proveedores
-        with open("data_json/suppeliers.json", encoding="utf-8") as file:
-            suppeliers_data = json.load(file)
-            for supp in suppeliers_data:
-                if not Suppelier.query.filter_by(rut=supp["rut"]).first():
-                    new_suppelier = Suppelier(
-                        name=supp["name"],
-                        website=supp["website"],
-                        rut=supp["rut"]
-                    )
-                    db.session.add(new_suppelier)
-                    db.session.flush()
 
-                    for phone in supp.get("phones", []):
-                        db.session.add(Phone(number=phone, supplier_id=new_suppelier.id))
+def first(model, **filters):
+    return db.session.scalars(db.select(model).filter_by(**filters)).first()
 
-                    if "address" in supp:
-                        db.session.add(Address(
-                            street=supp["address"]["street"],
-                            street_number=supp["address"]["number"],
-                            apartment=supp["address"].get("apartment"),
-                            district=supp["address"]["district"],
-                            supplier_id=new_suppelier.id
-                        ))
-            db.session.commit()
-            print("Proveedores cargados")
 
-        # Cargar productos
-        with open("data_json/products.json", encoding="utf-8") as file:
-            products_data = json.load(file)
-            for prod in products_data:
-                if not Product.query.filter_by(nombre=prod["nombre"], marca=prod["marca"]).first():
-                    db.session.add(Product(
-                        nombre=prod["nombre"],
-                        marca=prod["marca"],
-                        stock=prod["stock"],
-                        precio_actual=prod["precio_actual"],
-                        category_id=prod["category_id"],
-                        suppelier_id=prod["suppelier_id"]
-                    ))
-            db.session.commit()
-            print("Productos cargados")
+def seed() -> None:
+    for c in load("categories"):
+        if not first(Category, name=c["name"]):
+            db.session.add(Category(name=c["name"]))
 
-        # Cargar ventas
-        with open("data_json/sales.json", encoding="utf-8") as file:
-            sales_data = json.load(file)
-            for sale in sales_data:
-                if not Sale.query.filter_by(id=sale["id"]).first():
-                    new_sale = Sale(
-                        date=sale["date"],
-                        client_id=sale["client_id"],
-                        discount=sale["discount"],
-                        total=sale["total"]
-                    )
-                    db.session.add(new_sale)
-                    db.session.flush()
+    for s in load("suppliers"):
+        if not first(Supplier, cuit=s["cuit"]):
+            supplier = Supplier(name=s["name"], cuit=s["cuit"], website=s.get("website"))
+            apply_contact(supplier, s)
+            db.session.add(supplier)
 
-                    for detail in sale["details"]:
-                        db.session.add(SaleDetail(
-                            sale_id=new_sale.id,
-                            product_id=detail["product_id"],
-                            quantity=detail["quantity"],
-                            unit_price=detail["unit_price"],
-                            subtotal=detail["subtotal"]
-                        ))
-            db.session.commit()
-            print("Ventas y detalles cargados")
+    for c in load("clients"):
+        if not first(Client, email=c["email"]):
+            client = Client(name=c["name"], email=c["email"], dni=c["dni"])
+            apply_contact(client, c)
+            db.session.add(client)
+    db.session.commit()
 
-    except Exception as e:
-        db.session.rollback()
-        print(f"Error al cargar datos: {e}")
+    for p in load("products"):
+        if not first(Product, name=p["name"]):
+            db.session.add(Product(
+                name=p["name"], brand=p["brand"], price=p["price"], stock=p["stock"],
+                category=first(Category, name=p["category"]), supplier=first(Supplier, name=p["supplier"]),
+            ))
+    db.session.commit()
+
+    if db.session.scalar(db.select(db.func.count(Sale.id))) == 0:
+        for s in load("sales"):
+            create_sale({
+                "date": s["date"],
+                "client_id": first(Client, email=s["client"]).id,
+                "discount": s["discount"],
+                "items": [{"product_id": first(Product, name=i["product"]).id, "quantity": i["quantity"]} for i in s["items"]],
+            })
+
+    counts = {m.__tablename__: db.session.scalar(db.select(db.func.count(m.id))) for m in (Category, Supplier, Client, Product, Sale)}
+    print("Datos cargados:", ", ".join(f"{k}={v}" for k, v in counts.items()))
+
+
+if __name__ == "__main__":
+    with create_app().app_context():
+        seed()
