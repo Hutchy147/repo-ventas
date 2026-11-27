@@ -1,4 +1,4 @@
-# Sistema de Ventas · API REST
+<p align="center"><img src="docs/banner.svg" alt="repo-ventas: API REST de ventas con control de stock" width="100%"></p>
 
 API para gestionar el día a día de un comercio: **productos, stock, clientes,
 proveedores, categorías y ventas**. Hecha con Flask y SQLAlchemy, anda con
@@ -10,7 +10,7 @@ proveedores, categorías y ventas**. Hecha con Flask y SQLAlchemy, anda con
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2-D71F00)
 ![MySQL](https://img.shields.io/badge/MySQL-o%20SQLite-4479A1?logo=mysql&logoColor=white)
 
-## Lo importante
+## 🧾 Lo importante
 
 - **Ventas atómicas:** una venta valida cliente, productos y stock de todos los
   renglones antes de tocar nada. Si un renglón falla, no se descuenta stock de
@@ -36,7 +36,7 @@ POST /api/sales/  {"client_id": 1, "items": [{"product_id": 4, "quantity": 99}]}
      "details": [{"product_id": 4, "requested": 99, "available": 3}]}
 ```
 
-## Correrlo
+## 🏪 Correrlo
 
 ```bash
 git clone https://github.com/Hutchy147/repo-ventas
@@ -54,7 +54,7 @@ a `.env` y completá `DATABASE_URL`. Las tablas se crean solas al arrancar.
 En [`requests.http`](requests.http) hay pedidos listos para probar con REST
 Client de VS Code o con Postman.
 
-## Endpoints
+## 🔌 Endpoints
 
 Todos bajo `/api`. Cada recurso tiene `GET /`, `GET /<id>`, `POST /`, `PUT /<id>`
 y `DELETE /<id>`, más lo siguiente:
@@ -92,7 +92,7 @@ y `DELETE /<id>`, más lo siguiente:
 ```
 </details>
 
-## Modelo de datos
+## 🗃️ Modelo de datos
 
 ```mermaid
 erDiagram
@@ -121,7 +121,7 @@ seed.py            carga data/ (se puede correr varias veces)
 tests/             pytest contra SQLite en memoria
 ```
 
-## Tests
+## ✅ Tests
 
 ```bash
 pip install -r requirements-dev.txt
